@@ -59,7 +59,7 @@ async function boot(){
   };
   const loader=new T.TextureLoader();
   const [{path:ringPath,entrancePath,streaming,benches,grid,siteGround,siteTerrain,sitePlaces,extraDestinations=[],skywalk,coastline},base,textures]=await Promise.all([
-    fetch('./walk.json?v=east-roof-opening',{cache:'no-cache'}).then(r=>r.json()),decompress('./ground.bin'),
+    fetch('./walk.json?v=night-show-9',{cache:'no-cache'}).then(r=>r.json()),decompress('./ground.bin'),
     Promise.all(Object.entries(textureNames).map(async ([name,file])=>[name,await loader.loadAsync(file)])).then(Object.fromEntries)
   ]);
   const heights=file=>decompress(file).then(b=>new Int16Array(b));
