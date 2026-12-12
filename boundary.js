@@ -1,8 +1,8 @@
 import {isWalkable, canStep} from './navigation.js?v=whole-venue';
 
 const CHUNK_CELLS = 64;
-const MAX_DISTANCE = 24;
-const CLOSE_OFFSET = .18;
+const MAX_DISTANCE = 7;
+const CLOSE_OFFSET = .16;
 const EDGE_DIRECTIONS = [[1,0],[-1,0],[0,1],[0,-1]];
 
 // Each height cell is centred on its survey coordinate. The shared edge
@@ -16,9 +16,9 @@ export function createBoundaryOverlay(T, scene, heightGrid, {width, height, minE
   const material = new T.ShaderMaterial({
     uniforms:{
       player:{value:player},
-      orange:{value:new T.Color(0xff7a25)},
-      pale:{value:new T.Color(0xffdf98)},
-      dark:{value:new T.Color(0x9d3512)},
+      orange:{value:new T.Color(0xe58a4b)},
+      pale:{value:new T.Color(0xffe7c6)},
+      dark:{value:new T.Color(0x9a4c22)},
       closeOffset:{value:CLOSE_OFFSET}
     },
     side:T.DoubleSide,
@@ -45,32 +45,34 @@ export function createBoundaryOverlay(T, scene, heightGrid, {width, height, minE
       varying vec3 survey;
       void main(){
         float distanceToPlayer=distance(survey.xz,player);
+        if(distanceToPlayer>3.6)discard;
         float phase=(survey.x+survey.z)*2.1+survey.y*2.65;
         float antialias=clamp(.45*fwidth(phase),.003,.15);
         float hatch=1.-smoothstep(.16-antialias,.16+antialias,abs(fract(phase)-.5));
         vec3 color;
         float opacity;
         if(mark.y>1.5){
-          // The near clip plane can hide the exact boundary when the player
-          // stops right against it. Keep this softer portion on its far side.
+          // Subtle close-range warning veil only when walking right against a boundary (<1.4m)
           vec2 away=mark.zw;
           float playerSide=dot(player-survey.xz,away)+closeOffset;
           vec2 sight=survey.xz-cameraPosition.xz;
           float facing=dot(sight,away)/max(length(sight),.001);
-          float approach=(1.-smoothstep(.8,2.6,distanceToPlayer))*smoothstep(.17,.54,facing);
-          float softEnds=smoothstep(.0,.22,mark.x)*(1.-smoothstep(.78,1.,mark.x));
-          color=mix(orange,pale,hatch*.66);
-          opacity=(.085+.16*hatch)*approach*softEnds*step(playerSide,.001);
+          float approach=(1.-smoothstep(.45,1.45,distanceToPlayer))*smoothstep(.22,.60,facing);
+          float softEnds=smoothstep(.0,.25,mark.x)*(1.-smoothstep(.75,1.,mark.x));
+          color=mix(orange,pale,hatch*.65);
+          opacity=(.05+.11*hatch)*approach*softEnds*step(playerSide,.001);
         }else if(mark.y>.5){
-          color=mix(orange,pale,hatch*.7);
-          float tail=1.-smoothstep(.45,1.,mark.x);
-          float proximity=1.-smoothstep(7.,15.,distanceToPlayer);
-          opacity=(.23+.34*hatch)*tail*proximity;
+          // Delicate low barrier ribbon only visible within ~2.1m
+          color=mix(orange,pale,hatch*.65);
+          float tail=1.-smoothstep(.35,1.,mark.x);
+          float proximity=1.-smoothstep(.7,2.1,distanceToPlayer);
+          opacity=(.09+.14*hatch)*tail*proximity;
         }else{
-          color=mix(orange,pale,hatch*.8);
-          float border=1.-smoothstep(.11,.2,mark.x);
-          color=mix(color,dark,border*.84);
-          opacity=.86*(1.-smoothstep(.83,1.,mark.x))*(1.-smoothstep(15.,24.,distanceToPlayer));
+          // Clean subtle ground-edge indicator only fading in within ~3.2m
+          color=mix(orange,pale,hatch*.7);
+          float border=1.-smoothstep(.12,.24,mark.x);
+          color=mix(color,dark,border*.65);
+          opacity=.40*(1.-smoothstep(.75,1.,mark.x))*(1.-smoothstep(1.1,3.2,distanceToPlayer));
         }
         if(opacity<.01)discard;
         gl_FragColor=vec4(color,opacity);
@@ -116,14 +118,14 @@ export function createBoundaryOverlay(T, scene, heightGrid, {width, height, minE
             const rise=canStep(from,inside)?(inside-from)*.001:0;
             const ay=cornerHeight(from,elevation(x+dz,z-dx))-rise*.5;
             const by=cornerHeight(from,elevation(x-dz,z+dx))-rise*.5;
-            const inward=.24,lift=.052;
+            const inward=.15,lift=.048;
             const insideLift=lift+rise*(inward/cell);
             quad([ax,ay+lift,az],[bx,by+lift,bz],
               [ax-dx*inward,ay+insideLift,az-dz*inward],[bx-dx*inward,by+insideLift,bz-dz*inward],0);
-            // On a blocked step one panel spans the change in floor height.
+            // Subtle low boundary ribbon only appearing right next to the player.
             const lower=isWalkable(next)?next*.001:Infinity;
             quad([ax,Math.min(ay,lower)-.035,az],[bx,Math.min(by,lower)-.035,bz],
-              [ax,ay+.79,az],[bx,by+.79,bz],1);
+              [ax,ay+.42,az],[bx,by+.42,bz],1);
             closePanel(ax,az,ay,bx,bz,by,dx,dz);
             if(Number.isFinite(lower)){
               closePanel(ax,az,lower,bx,bz,lower,-dx,-dz);
