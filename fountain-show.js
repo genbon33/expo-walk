@@ -19,39 +19,41 @@ const SHOW_THEMES = [
   {a: new T.Color(0.10, 0.56, 1.00), b: new T.Color(0.88, 0.30, 0.92)}, // Expo Blue -> Aurora Violet
 ];
 
-// Shared GLSL choreography block so continuous water streams and falling droplet sparks stay 100% locked together
+// Shared GLSL choreography block so continuous water streams and falling droplet sparks stay 100% locked together.
+// Slow, stately, architectural choreography (96s cycle) — crisp vertical & gently arched water columns without squirming.
 const CHOREOGRAPHY_GLSL = `
   void evalJet(float u, float row, float t, float showMix, out float speed, out float tiltTan, out float tiltIn){
-    float actClock = mod(t, 48.0);
-    float wWave   = smoothstep(0.0, 2.0, actClock)  * (1.0 - smoothstep(10.0, 12.0, actClock));
-    float wArch   = smoothstep(10.0, 12.0, actClock) * (1.0 - smoothstep(20.0, 22.0, actClock));
-    float wCross  = smoothstep(20.0, 22.0, actClock) * (1.0 - smoothstep(30.0, 32.0, actClock));
-    float wPulse  = smoothstep(30.0, 32.0, actClock) * (1.0 - smoothstep(39.0, 41.0, actClock));
-    float wClimax = smoothstep(39.0, 41.0, actClock) * (1.0 - smoothstep(46.5, 48.0, actClock));
-    // Smooth wrap-around fill at 46.5..48s
-    wWave += smoothstep(46.5, 48.0, actClock);
+    float actClock = mod(t, 96.0);
+    float wWave   = smoothstep(0.0, 5.0, actClock)   * (1.0 - smoothstep(19.0, 24.0, actClock));
+    float wArch   = smoothstep(19.0, 24.0, actClock) * (1.0 - smoothstep(39.0, 44.0, actClock));
+    float wCross  = smoothstep(39.0, 44.0, actClock) * (1.0 - smoothstep(58.0, 63.0, actClock));
+    float wPulse  = smoothstep(58.0, 63.0, actClock) * (1.0 - smoothstep(76.0, 81.0, actClock));
+    float wClimax = smoothstep(76.0, 81.0, actClock) * (1.0 - smoothstep(91.0, 96.0, actClock));
+    // Smooth wrap-around blend at 91..96s
+    wWave += smoothstep(91.0, 96.0, actClock);
 
-    float boost = mix(0.45, 1.0, showMix);
-    float hWave   = 13.5 + 11.5 * (0.5 + 0.5 * sin(u * 4.8 - t * 2.3));
-    float hArch   = 11.0 + 18.5 * cos(u * 1.45) * (0.88 + 0.12 * sin(t * 1.9));
-    float hCross  = 16.5 + 9.5  * (0.5 + 0.5 * cos(u * 10.0 + t * 2.8));
-    float hPulse  = 10.5 + 19.5 * pow(0.5 + 0.5 * sin(t * 2.6 - abs(u) * 4.2), 2.0);
-    float hClimax = 21.5 + 12.0 * cos(u * 1.25) + 3.5 * sin(t * 4.0 + u * 6.0);
+    float boost = mix(0.48, 1.0, showMix);
+    float hWave   = 15.0 + 9.0  * (0.5 + 0.5 * sin(u * 3.2 - t * 0.42));
+    float hArch   = 12.5 + 16.5 * cos(u * 1.40) * (0.94 + 0.06 * sin(t * 0.35));
+    float hCross  = 16.5 + 7.5  * (0.5 + 0.5 * cos(u * 6.0 + t * 0.38));
+    float hPulse  = 12.5 + 15.5 * pow(0.5 + 0.5 * sin(t * 0.48 - abs(u) * 2.8), 1.6);
+    float hClimax = 21.5 + 11.0 * cos(u * 1.25) + 1.8 * sin(t * 0.45 + u * 2.4);
 
     speed = (hWave*wWave + hArch*wArch + hCross*wCross + hPulse*wPulse + hClimax*wClimax) * boost;
     // Tall centerpiece geyser column behind the Water Plaza frame
-    speed += exp(-u * u * 28.0) * 6.8 * boost;
+    speed += exp(-u * u * 26.0) * 6.5 * boost;
 
-    // Front row (row > 0.5): agile lower dancing jets framing the tall back columns
+    // Front row (row > 0.5): calm lower framing jets drifting smoothly
     if(row > 0.5){
-      speed = speed * 0.56 + 3.2 * (0.5 + 0.5 * sin(u * 8.0 + t * 3.1));
+      speed = speed * 0.56 + 2.6 * (0.5 + 0.5 * sin(u * 4.5 + t * 0.52));
     }
 
+    // Gentle, stately fan & cross angles that shift slowly (never whipping or wriggling)
     float oddSign = mod(floor((u + 1.0) * 18.0 + 0.5), 2.0) * 2.0 - 1.0;
-    tiltTan = (0.28 * oddSign * sin(t * 1.05) * wCross)
-            + (0.22 * u * sin(t * 0.85) * (wArch + wClimax))
-            + (0.14 * sin(u * 3.2 + t * 1.4) * wWave);
-    tiltIn = (row > 0.5 ? 0.16 : 0.04) + 0.06 * sin(t * 1.3 + u * 2.4);
+    tiltTan = (0.14 * oddSign * (0.55 + 0.45 * sin(t * 0.22)) * wCross)
+            + (0.13 * u * (0.65 + 0.35 * sin(t * 0.20)) * (wArch + wClimax))
+            + (0.05 * sin(u * 2.2 + t * 0.30) * wWave);
+    tiltIn = (row > 0.5 ? 0.10 : 0.025) + 0.015 * sin(t * 0.25 + u * 1.5);
   }
 `;
 
@@ -170,9 +172,9 @@ export function createFountainShow(scene, touch) {
 
         vec3 p = aNozzlePos + v0 * age + vec3(0.0, -0.5 * grav * age * age, 0.0);
         vec3 vel = v0 + vec3(0.0, -grav * age, 0.0);
-        // Subtle wind flutter near the top of the arc
-        float sway = sin(uTime * 2.6 + u * 5.0 + frac * 4.5) * 0.22 * frac * frac;
-        p += tanDir * sway;
+        // Gentle uniform bay breeze drift at the top of the arc (pure parabola — no S-curve wriggling!)
+        float breeze = sin(uTime * 0.18) * 0.12 * frac * frac;
+        p += tanDir * breeze;
 
         vec3 toCam = normalize(cameraPosition - p);
         vec3 tangent = normalize(vel + vec3(0.0, 0.001, 0.0));
@@ -193,7 +195,7 @@ export function createFountainShow(scene, touch) {
         vHeightNorm = clamp(p.y / 24.0, 0.0, 1.0);
 
         // Crisp illuminated water palette: pure sparkling white core + clean LED tint
-        float blend = clamp(0.5 + 0.5 * sin(u * 2.2 + uTime * 0.45), 0.0, 1.0);
+        float blend = clamp(0.5 + 0.5 * sin(u * 2.0 + uTime * 0.18), 0.0, 1.0);
         vec3 led = mix(uColorA, uColorB, blend);
         vec3 dayWater = mix(vec3(0.84, 0.92, 0.98), uSunColor * 1.12, uSunsetMix * 0.85);
         vTint = mix(dayWater, led, uNightMix * 0.86 + uShowMix * 0.22);
@@ -224,7 +226,7 @@ export function createFountainShow(scene, touch) {
       void main(){
         float across = abs(vUv.x - 0.5) * 2.0; // 0 at center core, 1 at outer spray edge
         // High-speed rushing water filaments flowing upward along the column
-        float flow = vUv.y * 15.0 - uTime * 7.8 + vSeed * 23.0;
+        float flow = vUv.y * 15.0 - uTime * 5.2 + vSeed * 23.0;
         float n1 = vnoise(vec2(vUv.x * 5.5 + vSeed * 11.0, flow));
         float n2 = vnoise(vec2(vUv.x * 13.0 - vSeed * 7.0, flow * 1.85));
         float streak = 0.52 + 0.48 * (n1 * 0.65 + n2 * 0.35);
@@ -359,7 +361,7 @@ export function createFountainShow(scene, touch) {
         float len = splash ? (0.18 + 0.03 * length(vel)) : (0.28 + 0.055 * length(vel));
         vec3 worldPos = p + side * (position.x * w * 2.0) + dir * (position.y * len);
 
-        float blend = clamp(0.5 + 0.5 * sin(u * 2.2 + uTime * 0.45), 0.0, 1.0);
+        float blend = clamp(0.5 + 0.5 * sin(u * 2.0 + uTime * 0.18), 0.0, 1.0);
         vec3 led = mix(uColorA, uColorB, blend);
         vec3 dayWater = mix(vec3(0.88, 0.95, 1.0), uSunColor * 1.2, uSunsetMix * 0.85);
         // Specular sparkle glint on individual droplets
@@ -432,10 +434,10 @@ export function createFountainShow(scene, touch) {
         }
         vec3 toCam = normalize(vec3(cameraPosition.x - aPos.x, 0.0, cameraPosition.z - aPos.z));
         vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), toCam));
-        float h = 11.5 + 3.5 * sin(uTime * 1.4 + aU * 4.0);
+        float h = 11.5 + 2.2 * sin(uTime * 0.38 + aU * 2.8);
         float w = mix(0.65, 2.5, uv.y);
         vec3 worldPos = aPos + right * (position.x * w) + vec3(0.0, position.y * h, 0.0);
-        float blend = clamp(0.5 + 0.5 * sin(aU * 2.2 + uTime * 0.45), 0.0, 1.0);
+        float blend = clamp(0.5 + 0.5 * sin(aU * 2.0 + uTime * 0.18), 0.0, 1.0);
         vCol = mix(uColorA, uColorB, blend);
         vUv = uv;
         gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
@@ -489,10 +491,10 @@ export function createFountainShow(scene, touch) {
         // Fine radial high-speed water spray streaks fanning out from center nozzle
         float rayId = floor(angle * 46.0);
         float rayFrac = fract(angle * 46.0) - 0.5;
-        float filaments = exp(-rayFrac * rayFrac * 18.0) * (0.45 + 0.55 * sin(r * 34.0 - uTime * 11.0 + hash(rayId) * 6.28));
+        float filaments = exp(-rayFrac * rayFrac * 18.0) * (0.45 + 0.55 * sin(r * 34.0 - uTime * 6.5 + hash(rayId) * 6.28));
         float outerRim = exp(-pow((r - 0.84) * 16.0, 2.0)) * 0.45;
         // Clean night-rainbow aurora illumination across the water mist screen
-        vec3 aurora = mix(uColorA, uColorB, 0.5 + 0.5 * sin(angle * 2.0 + uTime * 0.7));
+        vec3 aurora = mix(uColorA, uColorB, 0.5 + 0.5 * sin(angle * 2.0 + uTime * 0.22));
         vec3 col = mix(aurora, vec3(0.92, 0.98, 1.0), 0.36);
         float intensity = fanMask * (0.06 + 0.34 * filaments + outerRim) * vis;
         gl_FragColor = vec4(col * intensity, 1.0);
@@ -529,7 +531,7 @@ export function createFountainShow(scene, touch) {
         if(vis < 0.01) discard;
         vec2 c = (vUv - 0.5) * 2.0;
         float glow = exp(-dot(c * vec2(1.05, 1.6), c * vec2(1.05, 1.6)) * 3.0);
-        float rings = 0.55 + 0.45 * sin(length(c * vec2(5.5, 2.2)) * 9.0 - uTime * 4.5);
+        float rings = 0.55 + 0.45 * sin(length(c * vec2(5.5, 2.2)) * 9.0 - uTime * 2.1);
         float spots = 0.65 + 0.35 * sin(vUv.x * 37.0 * 3.14159);
         vec3 col = mix(uColorA, uColorB, vUv.x);
         gl_FragColor = vec4(col * glow * rings * spots * vis * 0.58, 1.0);
@@ -554,8 +556,8 @@ export function createFountainShow(scene, touch) {
     uniforms.uSunsetMix.value = atm.sunsetMix;
     uniforms.uSunColor.value.copy(atm.sunGlow);
 
-    // Smoothly transition between curated clean show lighting themes every ~12 seconds
-    const phase = (time / 12.0) % SHOW_THEMES.length;
+    // Smoothly transition between curated clean show lighting themes every ~20 seconds
+    const phase = (time / 20.0) % SHOW_THEMES.length;
     const i0 = Math.floor(phase);
     const i1 = (i0 + 1) % SHOW_THEMES.length;
     const f = phase - i0;
@@ -563,8 +565,8 @@ export function createFountainShow(scene, touch) {
     uniforms.uColorA.value.copy(SHOW_THEMES[i0].a).lerp(SHOW_THEMES[i1].a, smooth);
     uniforms.uColorB.value.copy(SHOW_THEMES[i0].b).lerp(SHOW_THEMES[i1].b, smooth);
 
-    const actClock = time % 48.0;
-    const climaxBoost = actClock > 39.0 ? 1.35 : 0.85 + 0.25 * Math.sin(time * 1.4);
+    const actClock = time % 96.0;
+    const climaxBoost = actClock > 76.0 ? 1.30 : 0.90 + 0.14 * Math.sin(time * 0.45);
     state.color.copy(uniforms.uColorA.value).lerp(uniforms.uColorB.value, 0.5);
     state.power = atm.showMix * climaxBoost;
   }

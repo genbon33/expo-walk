@@ -8,7 +8,7 @@ import {createWaterReflection} from './water-reflection.js?v=night-show-8';
 import {createEnvMap} from './env-map.js?v=night-show-8';
 import {createPostBloom} from './post-bloom.js?v=night-show-8';
 import {createFireworks} from './fireworks.js?v=night-show';
-import {createFountainShow} from './fountain-show.js?v=night-show-4';
+import {createFountainShow} from './fountain-show.js?v=night-show-10';
 import {createSoundscape} from './soundscape.js?v=night-show-2';
 const WALK=4.8, DASH=10.8, SPRINT=21.6;
 const STAIR_WALK=2.35, STAIR_DASH=3.75, STAIR_SPRINT=7.5;
