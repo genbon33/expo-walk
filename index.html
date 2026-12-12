@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#8dd3f6">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle fill='%23e65336' cx='24' cy='24' r='23'/%3E%3Cellipse cx='24' cy='24' rx='17' ry='7' stroke='white' stroke-width='4' fill='none' transform='rotate(-20 24 24)'/%3E%3C/svg%3E">
+<title>万博散歩 ｜ 大阪・関西万博の会場</title>
+<link rel="stylesheet" href="./walk.css?v=night-show-8">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" hidden><defs>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4c5-5 9 4 15 0v11c-6 4-10-5-15 0"/></symbol>
+<symbol id="i-walk" viewBox="0 0 24 24"><circle cx="14.5" cy="4" r="1.6"/><path d="m5 12 2-3 5-2 3 5 4 1m-7-6-2 8 4 2 2 5m-6-7-2 4-4 2"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M1.5 12s3.9-7 10.5-7 10.5 7 10.5 7-3.9 7-10.5 7S1.5 12 1.5 12Z"/><circle cx="12" cy="12" r="3.4"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6c-1.4.8-1.5 1.4-1.5 2.4m0 3h.01"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><path d="m2.5 5 6-2 7 2 6-2v16l-6 2-7-2-6 2Zm6-2v16m7-14v16"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+<symbol id="i-seat" viewBox="0 0 24 24"><path d="M3 5h18v6H3zm-1 9h20v2H2zm3 2v4m14-4v4M6 11v3m12-3v3"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></symbol>
+<symbol id="i-sound-off" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m22 9-6 6m0-6 6 6"/></symbol>
+<symbol id="i-sound-on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.8a9 9 0 0 1 0 12.4"/></symbol>
+<symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5.6 5.6l2.8 2.8m7.2 7.2 2.8 2.8m0-12.8-2.8 2.8M8.4 15.6l-2.8 2.8"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l9.5-12H13l0-8Z"/></symbol>
+</defs></svg>
+<canvas id="world" tabindex="0" aria-label="万博会場の3D散歩。ドラッグで見回す"></canvas>
+<main id="hud" hidden>
+<div id="labels" aria-hidden="true"></div>
+<header><div class="crest"><svg viewBox="0 0 48 48" fill="none"><ellipse cx="24" cy="25" rx="18" ry="8" transform="rotate(-20 24 25)" stroke="white" stroke-width="4.2"/><circle cx="33" cy="11" r="4.2" fill="#ffe792"/><path d="M9 30q13 5 29-11" stroke="white" stroke-linecap="round" stroke-width="2.2"/></svg></div>
+<div><div class="brand">万博散歩</div><strong id="location">東ゲート広場</strong></div></header>
+<div id="sky-controls" role="group" aria-label="時間帯とショー演出">
+  <div id="sky-bar">
+    <button type="button" data-time="day" aria-pressed="true" title="昼 (T)">昼</button>
+    <button type="button" data-time="sunset" aria-pressed="false" title="濃い夕日 (T)">夕日</button>
+    <button type="button" data-time="twilight" aria-pressed="false" title="マジックアワー (T)">黄昏</button>
+    <button type="button" data-time="night" aria-pressed="false" title="夜景・花火と噴水ショー (T)">夜</button>
+  </div>
+  <button type="button" id="finale" hidden title="花火グランドフィナーレを打ち上げ (F)"><svg><use href="#i-sparkle"/></svg><span>フィナーレ花火</span></button>
+</div>
+<div class="tools"><button id="names" aria-pressed="true" title="館名表示を切り替え (L)"><svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>館名</button><button class="circle" id="audio" aria-pressed="false" aria-label="音をオンにする" title="波・噴水・花火の音 ON/OFF (N)"><svg><use href="#i-sound-off"/></svg></button><button class="circle on" id="view" aria-label="アバター視点に戻る" title="視点切替 (V)"><svg><use href="#i-eye"/></svg></button><button class="circle" id="help" aria-label="操作方法" title="操作方法"><svg><use href="#i-help"/></svg></button></div>
+<button id="map" aria-label="地図を開く"><canvas id="radar" width="336" height="336"></canvas><span><svg><use href="#i-map"/></svg>地図</span></button>
+<div id="marker" hidden><span><svg><use href="#i-flag"/></svg><b id="target">大屋根リング</b><em id="metres"></em></span><i></i></div>
+<div id="message" role="status" hidden></div>
+<div id="stick" aria-label="移動スティック"><i></i><span></span></div>
+<div class="desktop"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動</div><div><kbd>Shift</kbd> 走る</div><div><kbd>X</kbd> 全速力</div><div><kbd>T</kbd> 昼・夕・夜</div><div><kbd>F</kbd> 花火</div><div><kbd>N</kbd> 音</div><div><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8M5 10h14"/></svg>ドラッグで見回す</div></div>
+<div id="actions"><button id="sit" hidden><svg><use href="#i-seat"/></svg><span>座る</span></button><button id="auto"><svg><use href="#i-walk"/></svg><span>道に沿って歩く</span></button><button id="lap" hidden><svg><use href="#i-walk"/></svg>屋上を一周</button></div>
+<button class="run" id="run" aria-label="走る" aria-pressed="false" title="走る / 歩くを切り替え"><svg><use href="#i-walk"/></svg><span>走る</span></button>
+<button class="sprint" id="sprint" aria-label="全速力" aria-pressed="false" title="全速力・走るの2倍速 (X)"><svg><use href="#i-bolt"/></svg><span>全速力</span></button>
+</main>
+<div id="loading"><div class="load-ring"></div><h1>万博散歩</h1><p id="loadtext">東ゲート広場を準備中</p><progress id="progress" max="100" value="5"></progress><button id="retry" hidden>再読み込み</button></div>
+<dialog id="panel"><div class="title"><h2 id="title">散歩マップ</h2><button id="close" aria-label="閉じる"><svg><use href="#i-close"/></svg></button></div>
+<div id="atlas">
+<div class="scenic-box">
+  <p class="scenic-title">おすすめ絶景＆ショー（ワンタップ移動）</p>
+  <div id="scenic-spots" role="group" aria-label="絶景スポット"></div>
+</div>
+<canvas width="920" height="600" id="plan" aria-label="万博会場と大屋根リングの散策マップ" aria-describedby="map-level access-key"></canvas>
+<div class="map-key"><strong id="map-level">地上</strong><div class="access-key" id="access-key"><span>歩ける範囲</span><span>通行できない範囲</span></div><button id="map-zoom" type="button">現在地を拡大</button></div>
+<p id="map-feedback" role="status" hidden>地図の青緑色の場所を選んでください。</p>
+<button id="map-lap" hidden><svg><use href="#i-walk"/></svg>屋上を一周</button>
+<p id="selected-place" aria-live="polite" hidden></p>
+<div class="map-actions">
+<button id="map-walk"><svg><use href="#i-walk"/></svg>案内で歩く</button>
+<button id="map-jump">ここへ移動</button>
+</div>
+<label class="site-search" for="site-query"><strong>会場の建物を探す</strong><input type="search" id="site-query" placeholder="建物・広場の名前を入力" autocomplete="off"></label>
+<div id="site-results" role="group" aria-label="会場の行き先"></div>
+<p id="site-empty" hidden>その名前の場所が見つかりませんでした。</p>
+<p id="destination-title">東ゲート周辺・大屋根リング</p>
+<div id="destinations" role="group" aria-labelledby="destination-title"></div>
+<div class="map-home"><button id="map-home">東ゲートへ戻る</button></div>
+<details id="viewpoints"><summary>途中の見どころ</summary><div id="places"></div></details>
+</div>
+<div id="how" hidden><p>東西のゲートから会場の広場や園路、大屋根リングの屋上まで歩けます。昼の青空から大阪湾に沈む濃い夕日、マジックアワーのライトアップ、夜の豪華花火＆ウォータープラザ噴水ショーまで楽しめます。</p>
+<dl><dt>時間帯とショー演出</dt><dd>「昼・夕日・黄昏・夜」ボタンを押す（または T キー）と、約6秒かけてゆっくり空と光が移り変わります。黄昏・夜になるとウォータープラザの噴水ショーと海上花火が始まり、「フィナーレ花火」（F キー）で連発花火も打ち上げられます。</dd><dt>波・噴水・花火の音</dt><dd>右上のスピーカーボタン（または N キー）で音の ON/OFF を切り替えられます。花火は距離に応じて少し遅れて音が響きます。</dd><dt>おすすめ絶景ワープ</dt><dd>地図の上部にある絶景ボタンから、大屋根リング屋上の夕日スポットやウォータープラザの特等席へワンタップで移動できます。</dd><dt>移動</dt><dd>左スティック、または WASD・矢印キー。「走る」（Shift 長押し）に加えて、走るの2倍速で動ける「全速力」（X キー）も使えます。自動で歩いている間も切り替えられます。</dd><dt>通行範囲</dt><dd>オレンジ色の境界より先は通れません。地図の青緑色は、いまいる階で歩ける範囲です。</dd><dt>大屋根リング</dt><dd>東階段から屋上へ上り下りできます。屋上の内周デッキは自由に一周できます。「屋上を一周」を押すと、約1.94kmのルートを案内します。</dd><dt>見回す</dt><dd>画面をスワイプかドラッグ。目のボタンか V で自分の目線とアバター視点を切り替えます。</dd><dt>自動で歩く</dt><dd>地図で行き先を選び、「案内で歩く」を押すと今の場所から案内します。途中で自由に歩いたり、地図から移動したりできます。</dd><dt>建物を探す</dt><dd>「館名」か L で建物名の表示を切り替えます。地図で場所を選ぶと、その場所から歩き始められます。</dd><dt>ひと休み</dt><dd>空いたベンチのそばで「座る」か E を押します。座ったまま景色を見回せます。</dd></dl>
+<small>2025年 大阪・関西万博の個人用復元モデル。会期中の写真と国土交通省 Project PLATEAU の<a href="https://www.geospatial.jp/ckan/dataset/plateau-27999-osaka-shi-2025" target="_blank" rel="noopener">3D都市モデル</a>・<a href="https://www.geospatial.jp/ckan/dataset/osakaexpo-2025" target="_blank" rel="noopener">点群</a>を基に加工。地図 © OpenStreetMap contributors。非営利利用限定。<a href="./three-LICENSE.txt" target="_blank">Three.js</a></small></div></dialog>
+<script type="module" src="./walk.js?v=night-show-8"></script>
+</body></html>
