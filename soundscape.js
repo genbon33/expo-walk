@@ -7,8 +7,32 @@ import {FOUNTAIN_CENTER} from './fountain-show.js';
 //   rolling sea-rumble tail, and style-specific sparkles (kamuro crackle shower, senrin rapid pops)
 // - Distance-weighted ocean waves, fountain spray & skywalk evening breeze
 const SPEED_OF_SOUND = 340.0;
+const STORAGE_KEY = 'expoWalkAudioPrefs_v1';
+const BGM_URL = './bgm.mp3?v=night-show-11';
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {bgmVolume: 0.55, sfxVolume: 0.80, userMuted: false};
+    const p = JSON.parse(raw);
+    return {
+      bgmVolume: typeof p.bgmVolume === 'number' ? Math.max(0, Math.min(1, p.bgmVolume)) : 0.55,
+      sfxVolume: typeof p.sfxVolume === 'number' ? Math.max(0, Math.min(1, p.sfxVolume)) : 0.80,
+      userMuted: !!p.userMuted,
+    };
+  } catch {
+    return {bgmVolume: 0.55, sfxVolume: 0.80, userMuted: false};
+  }
+}
+
+function savePrefs(prefs) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+  } catch {}
+}
 
 export function createSoundscape() {
+  const prefs = loadPrefs();
   let ctx = null;
   let master = null;
   let compressor = null;
@@ -22,8 +46,13 @@ export function createSoundscape() {
   let waveGain = null, waveFilter = null;
   let fountainGain = null, fountainFilter = null;
   let breezeGain = null;
+  let bgmEl = null, bgmSource = null, bgmGain = null;
+  let bgmAvailable = true;
   let enabled = false;
   let hiddenMuted = false;
+  let bgmVolume = prefs.bgmVolume;
+  let sfxVolume = prefs.sfxVolume;
+  let userMuted = prefs.userMuted;
   const listener = {x: 427, y: 2, z: -60, yaw: 0};
   const pendingTimers = new Set();
   let activeBurstVoices = 0;
@@ -226,19 +255,62 @@ export function createSoundscape() {
     breezeGain.connect(dryBus);
     bSrc.start();
 
+    // 4. Streaming seamless-loop Expo BGM routed through Web Audio GainNode
+    //    (crucial so volume sliders work reliably on iOS Safari where audio.volume is read-only!)
+    bgmGain = ctx.createGain();
+    bgmGain.gain.value = 0.0001;
+    bgmGain.connect(ctx.destination);
+    bgmEl = new Audio(BGM_URL);
+    bgmEl.loop = true;
+    bgmEl.preload = 'auto';
+    bgmEl.playsInline = true;
+    bgmEl.crossOrigin = 'anonymous';
+    bgmEl.addEventListener('error', () => { bgmAvailable = false; });
+    try {
+      bgmSource = ctx.createMediaElementSource(bgmEl);
+      bgmSource.connect(bgmGain);
+    } catch {
+      bgmSource = null;
+    }
+
     return true;
+  }
+
+  function persist() {
+    savePrefs({bgmVolume, sfxVolume, userMuted});
   }
 
   function applyMasterGain() {
     if (!ctx || !master) return;
     const now = ctx.currentTime;
-    const target = (enabled && !hiddenMuted) ? 0.88 : 0.0001;
+    const active = enabled && !hiddenMuted;
+    const sfxTarget = active ? Math.max(0.0001, sfxVolume * 0.92) : 0.0001;
     master.gain.cancelScheduledValues(now);
-    master.gain.setTargetAtTime(target, now, 0.09);
+    master.gain.setTargetAtTime(sfxTarget, now, 0.08);
+
+    if (bgmGain) {
+      const bgmTarget = (active && bgmVolume > 0.001) ? Math.max(0.0001, bgmVolume * 0.85) : 0.0001;
+      bgmGain.gain.cancelScheduledValues(now);
+      bgmGain.gain.setTargetAtTime(bgmTarget, now, active ? 0.14 : 0.07);
+    }
+    if (bgmEl && bgmAvailable) {
+      if (!bgmSource) bgmEl.volume = active ? bgmVolume * 0.85 : 0;
+      if (active && bgmVolume > 0.001) {
+        if (bgmEl.paused) {
+          bgmEl.play().catch(() => {});
+        }
+      } else if (!bgmEl.paused) {
+        bgmEl.pause();
+      }
+    }
   }
 
-  function setEnabled(next) {
+  function setEnabled(next, fromUser = true) {
     enabled = !!next;
+    if (fromUser) {
+      userMuted = !enabled;
+      persist();
+    }
     if (enabled) {
       if (!initAudio()) {
         enabled = false;
@@ -250,6 +322,33 @@ export function createSoundscape() {
     }
     applyMasterGain();
     return enabled;
+  }
+
+  function tryAutoStart() {
+    if (enabled || userMuted) return false;
+    return setEnabled(true, false);
+  }
+
+  function setBgmVolume(v) {
+    bgmVolume = Math.max(0, Math.min(1, Number(v) || 0));
+    persist();
+    if (bgmVolume > 0 && !enabled) {
+      setEnabled(true, true);
+    } else {
+      applyMasterGain();
+    }
+    return bgmVolume;
+  }
+
+  function setSfxVolume(v) {
+    sfxVolume = Math.max(0, Math.min(1, Number(v) || 0));
+    persist();
+    if (sfxVolume > 0 && !enabled) {
+      setEnabled(true, true);
+    } else {
+      applyMasterGain();
+    }
+    return sfxVolume;
   }
 
   function setHidden(hidden) {
@@ -518,8 +617,14 @@ export function createSoundscape() {
 
   return {
     isEnabled: () => enabled,
+    isUserMuted: () => userMuted,
+    getBgmVolume: () => bgmVolume,
+    getSfxVolume: () => sfxVolume,
+    setBgmVolume,
+    setSfxVolume,
     setEnabled,
-    toggle: () => setEnabled(!enabled),
+    tryAutoStart,
+    toggle: () => setEnabled(!enabled, true),
     setHidden,
     playLaunch,
     playBurst,
@@ -527,6 +632,7 @@ export function createSoundscape() {
     dispose() {
       for (const id of pendingTimers) clearTimeout(id);
       pendingTimers.clear();
+      if (bgmEl) { bgmEl.pause(); bgmEl.src = ''; }
       if (ctx) ctx.close().catch(() => {});
     },
   };

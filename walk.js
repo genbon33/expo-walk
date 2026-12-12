@@ -9,7 +9,7 @@ import {createEnvMap} from './env-map.js?v=night-show-8';
 import {createPostBloom} from './post-bloom.js?v=night-show-8';
 import {createFireworks} from './fireworks.js?v=night-show';
 import {createFountainShow} from './fountain-show.js?v=night-show-10';
-import {createSoundscape} from './soundscape.js?v=night-show-2';
+import {createSoundscape} from './soundscape.js?v=night-show-11';
 const WALK=4.8, DASH=10.8, SPRINT=21.6;
 const STAIR_WALK=2.35, STAIR_DASH=3.75, STAIR_SPRINT=7.5;
 import * as T from './three.module.min.js';
@@ -409,19 +409,91 @@ async function boot(){
   }
   $('finale').onclick=launchFinale;
 
+  let audioPanelOpen=false,autoAudioTried=false;
+  function setAudioPanel(open){
+    audioPanelOpen=!!open;
+    $('audio-panel').hidden=!audioPanelOpen;
+    $('audio').setAttribute('aria-expanded',String(audioPanelOpen));
+  }
   function refreshAudioUI(){
     const on=soundscape.isEnabled();
+    const bgmPct=Math.round(soundscape.getBgmVolume()*100);
+    const sfxPct=Math.round(soundscape.getSfxVolume()*100);
     $('audio').classList.toggle('on',on);
     $('audio').setAttribute('aria-pressed',String(on));
-    $('audio').setAttribute('aria-label',on?'音をオフにする':'音をオンにする');
+    $('audio').setAttribute('aria-label',on?'サウンド設定を開く（再生中）':'サウンド設定を開く（ミュート中）');
     $('audio').querySelector('use').setAttribute('href',on?'#i-sound-on':'#i-sound-off');
+    for(const id of ['audio-mute','panel-audio-mute']){
+      const b=$(id);
+      if(!b)continue;
+      b.classList.toggle('on',on);
+      b.textContent=on?'🔊 再生中':'🔇 ミュート';
+    }
+    for(const [inId,outId,val] of [
+      ['vol-bgm','vol-bgm-out',bgmPct],
+      ['panel-vol-bgm','panel-vol-bgm-out',bgmPct],
+      ['vol-sfx','vol-sfx-out',sfxPct],
+      ['panel-vol-sfx','panel-vol-sfx-out',sfxPct],
+    ]){
+      const inp=$(inId),out=$(outId);
+      if(inp&&Number(inp.value)!==val)inp.value=String(val);
+      if(out)out.textContent=val+'%';
+    }
   }
   function toggleAudio(){
     const on=soundscape.toggle();
+    autoAudioTried=true;
     refreshAudioUI();
-    toast(on?'🔊 音 ON（波・噴水・花火）':'🔇 音 OFF');
+    toast(on?'🔊 サウンド ON（万博BGM・花火・波）':'🔇 サウンド OFF');
   }
-  $('audio').onclick=toggleAudio;
+  function onAudioButton(){
+    if(!soundscape.isEnabled()&&!audioPanelOpen){
+      soundscape.setEnabled(true,true);
+      autoAudioTried=true;
+      setAudioPanel(true);
+      refreshAudioUI();
+      toast('🎵 万博BGM ON（スライダーで音量調整できます）');
+    }else{
+      setAudioPanel(!audioPanelOpen);
+    }
+  }
+  $('audio').onclick=e=>{e.stopPropagation();onAudioButton();};
+  $('audio-mute').onclick=e=>{e.stopPropagation();toggleAudio();};
+  $('panel-audio-mute').onclick=()=>toggleAudio();
+  for(const id of ['vol-bgm','panel-vol-bgm']){
+    $(id).addEventListener('input',e=>{
+      autoAudioTried=true;
+      soundscape.setBgmVolume(Number(e.target.value)/100);
+      refreshAudioUI();
+    });
+  }
+  for(const id of ['vol-sfx','panel-vol-sfx']){
+    $(id).addEventListener('input',e=>{
+      autoAudioTried=true;
+      soundscape.setSfxVolume(Number(e.target.value)/100);
+      refreshAudioUI();
+    });
+  }
+  $('audio-panel').addEventListener('pointerdown',e=>e.stopPropagation());
+  $('audio-panel').addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+  window.addEventListener('pointerdown',e=>{
+    if(audioPanelOpen&&!$('audio-panel').contains(e.target)&&!$('audio').contains(e.target)){
+      setAudioPanel(false);
+    }
+    if(!autoAudioTried&&!$('audio').contains(e.target)&&!$('audio-panel').contains(e.target)){
+      autoAudioTried=true;
+      if(soundscape.tryAutoStart()){
+        refreshAudioUI();
+        toast('🎵 万博BGM 再生中（右上の🔊から音量調整できます）');
+      }
+    }
+  },true);
+  window.addEventListener('keydown',()=>{
+    if(!autoAudioTried){
+      autoAudioTried=true;
+      if(soundscape.tryAutoStart())refreshAudioUI();
+    }
+  },{passive:true});
 
   function jumpScenic(spot){
     placeAt(spot.point,spot.facing,spot.pitch,spot.level);
@@ -453,14 +525,14 @@ async function boot(){
   }
   function openPanel(map){
     $('atlas').hidden=!map;$('how').hidden=map;
-    $('title').textContent=map?'散策マップ':'操作方法';
+    $('title').textContent=map?'散策マップ':'設定・操作方法';
     if(map){
       $('map-walk').disabled=atGoal();
       refreshAuto();
       drawFullMap();
       $('map-feedback').hidden=true;
     }
-    resetInput();panel.showModal();panel.scrollTop=0;
+    resetInput();setAudioPanel(false);panel.showModal();panel.scrollTop=0;
   }
   for(const [name,i,facing] of places){
     const el=document.createElement('button');
@@ -893,7 +965,8 @@ async function boot(){
     placeAt:(pt,face,pit=0.06,lvl='ground')=>placeAt(pt,face,pit,lvl),
     step:(dt=0.05,forceReflect=true)=>{cameraPose(dt);hud(performance.now());renderWorld(dt,forceReflect);},
     state:()=>({preset:atmosphere.state.presetId,clock:atmosphere.state.clock,transitioning:atmosphere.state.transitioning,
-      audio:soundscape.isEnabled(),bloom:postBloom.enabled,reflect:mat.uniforms.uReflectEnabled.value>0.5,
+      audio:soundscape.isEnabled(),bgmVolume:soundscape.getBgmVolume(),sfxVolume:soundscape.getSfxVolume(),
+      bloom:postBloom.enabled,reflect:mat.uniforms.uReflectEnabled.value>0.5,
       envMap:envMap.isEnabled(),
       running,sprinting,p:[...p],level,yaw,pitch,tiles:stream.stats()}),
   };

@@ -1,7 +1,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{color:#16354b;font-family:"Hiragino Sans","Yu Gothic UI","Yu Gothic",system-ui,sans-serif;--left:max(22px,env(safe-area-inset-left));--right:max(22px,env(safe-area-inset-right));--bottom:max(22px,env(safe-area-inset-bottom));--top:max(20px,env(safe-area-inset-top));--paper:#fffffff5;--ink:#113349;--shadow:0 3px 16px #0e294125,0 1px 3px #071a2a18}
 [hidden]{display:none!important}html,body,#world,main,#loading{margin:0;width:100%;height:100%;overflow:hidden;position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}body{background:#8dcaf2;transition:background-color 1.8s ease}body.is-sunset{background:#a14228}body.is-night{background:#0b1328}#world{outline:none;cursor:grab}#world:active{cursor:grabbing}main{pointer-events:none}button{pointer-events:auto;display:flex;justify-content:center;align-items:center;gap:8px;cursor:pointer;font:inherit;font-weight:700;color:inherit;border:0;padding:0;background:var(--paper);border-radius:50px;box-shadow:var(--shadow);touch-action:manipulation;transition:transform .12s,background-color .4s,color .4s}button:hover{filter:brightness(1.04)}button:active{transform:scale(.96)}button:focus-visible{outline:3px solid #ffce65;outline-offset:3px}svg:not(.crest svg){width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
-header,.tools,#map,.desktop,#actions,#stick,.run,.sprint,#marker,#message,#sky-controls{position:absolute}
+header,.tools,#map,.desktop,#actions,#stick,.run,.sprint,#marker,#message,#sky-controls,#audio-panel{position:absolute}
 header{left:var(--left);top:var(--top);display:flex;align-items:center;gap:12px;padding:9px 22px 9px 9px;background:var(--paper);box-shadow:var(--shadow);border-radius:36px;transition:background-color .6s,color .6s}
 .crest{width:48px;height:48px;background:#e65336;border-radius:50%;display:grid;place-items:center}.crest svg{width:43px;height:43px}.brand{font-size:.78rem;color:#536b7e;font-weight:700;letter-spacing:.14em}strong{font-size:1.08rem;line-height:1.4}
 .tools{top:var(--top);right:var(--right);display:flex;gap:10px}.circle,#close{width:45px;height:45px}.circle.on,.run.on{background:#133951;color:white}#audio.on{background:#d9552d;color:white}#map{right:var(--right);top:calc(var(--top) + 63px);background:#f8faf7;width:150px;height:150px;border:4px solid white;border-radius:50%}#radar{width:100%;height:100%;border-radius:50%}#map span{position:absolute;bottom:-13px;padding:5px 11px;border-radius:40px;background:#fffe;color:#193b50;font-size:.85rem;display:flex;gap:5px;align-items:center;box-shadow:var(--shadow)}#map span svg{width:16px;height:16px}
@@ -32,6 +32,19 @@ body.is-night #marker em{color:#ffb468}
 body.is-night #map{border-color:#2c4268}
 body.is-night #map span{background:#0e1c36eb;color:#eef4ff}
 body.is-night .run:not(.on),body.is-night .sprint:not(.on){background:#112240d4;color:#eef4ff}
+
+/* Sound & BGM Volume Settings Popover and Dialog Card */
+#audio-panel{top:calc(var(--top) + 56px);right:var(--right);z-index:12;width:min(272px,calc(100vw - var(--left) - var(--right)));padding:13px 15px 14px;border-radius:18px;background:#fffffff4;color:var(--ink);box-shadow:0 10px 36px #0a1f3338,0 2px 6px #071a2a1c;backdrop-filter:blur(12px);pointer-events:auto;touch-action:manipulation}
+body.is-night #audio-panel{background:#0e1c36eb;color:#edf4ff;border:1px solid #ffffff28}
+.audio-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.audio-head strong{font-size:.94rem}
+.audio-mute-btn{min-height:32px;padding:0 13px;border-radius:99px;font-size:.81rem;background:#e6eef2;color:var(--ink);box-shadow:none}
+.audio-mute-btn.on{background:#d9552d;color:#fff}
+body.is-night #audio-panel .audio-mute-btn:not(.on){background:#1d3154;color:#dce9ff}
+.vol-row{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center;margin-top:9px;font-size:.84rem;font-weight:600;cursor:pointer;touch-action:pan-x}
+.vol-row output{font-variant-numeric:tabular-nums;font-size:.82rem;opacity:.85}
+.vol-row input[type=range]{grid-column:1 / -1;width:100%;height:26px;margin:0;accent-color:#d9552d;cursor:pointer;touch-action:pan-x}
+.settings-box{margin:0 0 14px;padding:13px 14px;border-radius:14px;background:#eef5f8;border:1px solid #d2e2ea}
 
 /* Scenic quick-warp panel inside map dialog */
 .scenic-box{margin:0 0 12px;padding:11px;border-radius:14px;background:linear-gradient(135deg,#132344,#2d2b57 52%,#6a3444);color:#fff}
