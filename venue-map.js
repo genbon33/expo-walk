@@ -1,16 +1,16 @@
 import {distance} from './navigation.js?v=whole-venue';
 
 const mapNames=[
-  ['westgate','西ゲート'],['east_gate','東ゲート'],['fc_pavilion','未来の都市'],
+  ['westgate','西ゲート'],['eastgate','東ゲート'],['fc_pavilion','未来の都市'],
   ['matsuri_arena','Matsuri'],['wind_plaza','風の広場'],['sumitomo','住友館'],
   ['ntt','NTT'],['wasse_exhibition','WASSE']
 ];
 
 export function drawVenueMap(canvas,{p,yaw,path,access,coast,landscape,places,goal,zoom}){
   const ctx=canvas.getContext('2d'),{width:w,height:h}=canvas;
-  const west=Math.min(-910,p[0]-45,goal[0]-45),east=Math.max(644,p[0]+45,goal[0]+45);
-  const south=Math.min(-359,p[1]-45,goal[1]-45),north=Math.max(787,p[1]+45,goal[1]+45);
-  const s=zoom?h/300:Math.min((w-75)/(east-west),(h-62)/(north-south));
+  const west=Math.min(-895,p[0]-40,goal[0]-40),east=Math.max(680,p[0]+40,goal[0]+40);
+  const south=Math.min(-362,p[1]-40,goal[1]-40),north=Math.max(720,p[1]+40,goal[1]+40);
+  const s=zoom?h/300:Math.min((w-48)/(east-west),(h-44)/(north-south));
   const e0=zoom?p[0]:(west+east)*.5,n0=zoom?p[1]:(south+north)*.5;
   const X=e=>w/2+(e-e0)*s,Y=n=>h/2+(n0-n)*s;
   const line=points=>{
