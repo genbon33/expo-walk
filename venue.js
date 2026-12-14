@@ -205,74 +205,168 @@ export function venueShader(textures, lighting, isWebGL2 = true){
         return normalize(vec3(nx*damp,1.0,nz*damp));
       }
 
-      // Architectural night illumination: Grand Ring warm uplights, pavilions, plazas
+      // Architectural night illumination: rich seam-free whole-venue lightup (Grand Ring, hero pavilions, signs, plazas)
       vec3 nightIllumination(int kind, vec3 normal, vec3 base){
         if(uNightMix<0.01)return vec3(0.);
         vec3 glow=vec3(0.);
         float r=length(p.xz);
         float theta=atan(p.z,p.x);
+        float lum=dot(base,vec3(0.2126,0.7152,0.0722));
+        float verticalSide=1.-smoothstep(0.32,0.72,abs(normal.y));
+        float lampStrength=smoothstep(0.06,0.92,uNightMix);
 
-        // 1. Grand Ring iconic warm cedar architectural uplighting (radius ~295..352m)
-        float ringBand=smoothstep(292.,301.,r)*(1.-smoothstep(344.,356.,r));
+        // 1. Grand Ring iconic 2km warm cedar architectural uplighting (radius ~292..356m)
+        float ringBand=smoothstep(290.,300.,r)*(1.-smoothstep(345.,358.,r));
         if(ringBand>0.01){
           float bayPulse=0.68+0.32*cos(theta*152.); // ~13m structural rhythm
-          float underWash=smoothstep(14.5,0.5,p.y)*smoothstep(-0.5,1.2,p.y);
-          float soffitGlow=smoothstep(-0.9,-0.25,normal.y)*smoothstep(4.,15.,p.y);
-          float verticalSide=1.-smoothstep(0.35,0.75,abs(normal.y));
-          float deckRim=exp(-pow((p.y-12.1)*1.3,2.))*verticalSide*smoothstep(298.,306.,r)*(1.-smoothstep(322.,332.,r));
-          float outerRim=exp(-pow((p.y-19.6)*1.1,2.))*verticalSide*smoothstep(330.,340.,r);
-          float timberBoost=(kind==2||kind==12)?1.35:(kind==17?0.22:0.55);
-          vec3 warmRing=vec3(1.18,0.70,0.30);
-          glow+=base*warmRing*(underWash*0.36+soffitGlow*0.72)*bayPulse*timberBoost*ringBand;
-          // Subtle warm footlight on roof timber walkway (kind == 17) so deck stays moody, not blown out
+          float underWash=smoothstep(16.5,0.4,p.y)*smoothstep(-0.5,1.0,p.y);
+          float soffitGlow=smoothstep(-0.92,-0.18,normal.y)*smoothstep(3.5,15.5,p.y);
+          float deckRim=exp(-pow((p.y-12.1)*1.25,2.))*verticalSide*smoothstep(298.,306.,r)*(1.-smoothstep(322.,332.,r));
+          float outerRim=exp(-pow((p.y-19.6)*1.05,2.))*verticalSide*smoothstep(330.,340.,r);
+          float timberBoost=(kind==2||kind==12)?1.62:(kind==17?0.34:0.68);
+          vec3 warmRing=vec3(1.32,0.78,0.32);
+          glow+=base*warmRing*(underWash*0.48+soffitGlow*0.92)*bayPulse*timberBoost*ringBand;
+          // Warm architectural footlights & railing edge glow along the 2km roof skywalk (kind == 17)
           if(kind==17&&p.y>10.5){
-            float footEdge=exp(-pow((r-306.5)*0.45,2.))+exp(-pow((r-315.5)*0.45,2.));
-            glow+=base*vec3(0.55,0.34,0.16)*(0.12+0.26*footEdge)*ringBand;
+            float footEdge=exp(-pow((r-306.5)*0.42,2.))+exp(-pow((r-315.5)*0.42,2.))+exp(-pow((r-328.0)*0.40,2.));
+            glow+=base*vec3(0.86,0.54,0.24)*(0.20+0.44*footEdge)*ringBand;
           }
-          // Crisp warm handrail / fascia LED lines along the skywalk edge
-          glow+=vec3(1.55,0.96,0.42)*(deckRim*0.85+outerRim*0.62)*(0.75+0.25*bayPulse)*ringBand;
+          // Crisp warm handrail / fascia LED lines along both lower & upper skywalk rims
+          glow+=vec3(1.85,1.16,0.50)*(deckRim*1.05+outerRim*0.82)*(0.74+0.26*bayPulse)*ringBand;
         }
 
-        // 2. Pavilion illuminated glass windows (kind == 4)
-        if(kind==4&&p.y>0.3){
-          float cellH=hash(floor(p.xz*0.045));
-          float floorBand=0.55+0.45*sin(p.y*2.1+cellH*6.28);
-          float winGrid=0.72+0.28*sin((p.x+p.z)*1.4+cellH*12.);
-          vec3 interiorCol=mix(vec3(1.35,0.92,0.48),vec3(0.75,1.08,1.35),smoothstep(0.55,0.88,cellH));
-          glow+=interiorCol*(0.58+0.55*floorBand*winGrid)*smoothstep(0.2,2.2,p.y);
+        // 2. Pavilion illuminated glass windows (kind == 4) - rich multi-story warm & cool interior glow
+        if(kind==4&&p.y>0.25){
+          float cellH=0.5+0.5*sin(p.x*0.038+p.z*0.031);
+          float floorBand=0.52+0.48*sin(p.y*1.95+cellH*6.28);
+          float winGrid=0.72+0.28*sin((p.x+p.z)*1.15+cellH*9.0);
+          vec3 interiorCol=mix(vec3(1.58,1.08,0.54),vec3(0.85,1.22,1.52),smoothstep(0.58,0.92,cellH));
+          glow+=interiorCol*(0.82+0.68*floorBand*winGrid)*smoothstep(0.18,1.9,p.y);
         }
 
-        // 3. Illuminated membrane / lantern pavilions (kind == 5)
-        if(kind==5&&p.y>0.4){
-          float pavId=hash(floor(p.xz*0.025));
-          vec3 palA=vec3(1.15,0.78,0.42); // warm lantern
-          vec3 palB=vec3(0.42,0.82,1.28); // expo blue-cyan
-          vec3 palC=vec3(1.18,0.46,0.62); // rose-magenta
-          vec3 memCol=pavId<0.45?palA:(pavId<0.78?palB:palC);
-          float vertGrad=0.45+0.55*smoothstep(0.5,14.,p.y);
-          glow+=mix(base,vec3(1.),0.38)*memCol*0.62*vertGrad;
+        // 3. Illuminated membrane / lantern pavilions (kind == 5) - vivid Expo architectural glow
+        if(kind==5&&p.y>0.35){
+          float pavWave=0.5+0.5*sin(p.x*0.017-p.z*0.015);
+          vec3 palA=vec3(1.38,0.92,0.46); // warm lantern gold
+          vec3 palB=vec3(0.46,0.96,1.45); // expo aqua-cyan
+          vec3 palC=vec3(1.32,0.56,0.74); // sakura rose-magenta
+          vec3 memCol=pavWave<0.45?mix(palA,palB,pavWave/0.45):(pavWave<0.78?mix(palB,palA,(pavWave-0.45)/0.33):mix(palA,palC,(pavWave-0.78)/0.22));
+          float vertGrad=0.55+0.50*smoothstep(0.4,13.,p.y);
+          glow+=mix(base,vec3(1.),0.42)*memCol*0.88*vertGrad;
         }
 
-        // 4. Subtle warm facade wash & streetlamp pools on plazas/pavements/buildings
-        if((kind==1||kind==15||kind==8)&&p.y<2.5){
-          vec2 lampCell=fract(p.xz*0.042)-0.5;
-          float pool=exp(-dot(lampCell,lampCell)*18.);
-          glow+=base*vec3(0.75,0.48,0.22)*(0.032+0.15*pool);
-        } else if((kind==0||kind==6||kind==7||kind==2||kind==12)&&p.y>0.2&&p.y<26.&&ringBand<0.5){
-          float pavSeed=hash(floor(p.xz*0.022));
-          float upWash=exp(-p.y*0.12)*(0.28+0.72*smoothstep(0.25,0.85,pavSeed))*(1.-surface.z*.92);
-          vec3 washCol=mix(vec3(0.68,0.44,0.22),vec3(0.32,0.56,0.92),smoothstep(0.62,0.95,pavSeed));
-          glow+=base*washCol*upWash*0.36;
+        // 4. Hero Pavilion Signature Illumination (seam-free real Expo 2025 architectural lighting!)
+        bool isFlatGround=(kind==0&&p.y<1.2&&abs(normal.y)>0.72);
+        // 4a. Sumitomo Pavilion: warm cedar uplight, glowing curved timber soffit, warm lobby & glowing signage
+        bool inSumitomo=p.x>390.&&p.x<448.&&p.z>-64.&&p.z<-8.&&p.y>0.15&&!isFlatGround;
+        if(inSumitomo){
+          float eaveWash=exp(-abs(p.y-4.0)*0.22);
+          if(kind==7){
+            // Curved timber soffit illuminated by recessed warm downlights
+            float dlPulse=0.72+0.28*cos((p.x+p.z)*1.65);
+            glow+=base*vec3(1.52,0.96,0.42)*(0.66+0.42*dlPulse);
+          }else if(kind==6||kind==2||kind==12){
+            // Richly contrasted warm cedar facade wash (brighter under eaves, moody toward roof peaks!)
+            float wallGrad=exp(-p.y*0.13)*0.72+0.14*smoothstep(0.2,11.,p.y);
+            glow+=base*vec3(1.32,0.78,0.34)*wallGrad*0.64;
+          }else if(kind==0&&p.y>1.2){
+            // Crisp self-lit white "住友館 / SUMITOMO PAVILION" lettering & subtle architectural wall wash
+            float signBoost=smoothstep(0.30,0.68,lum)*verticalSide;
+            glow+=mix(base*vec3(1.08,0.72,0.36)*0.34,vec3(1.48,1.40,1.22)*1.05,signBoost);
+          }
+          glow+=base*vec3(1.18,0.70,0.30)*eaveWash*0.14;
         }
 
-        // 5. Water Plaza fountain LED bounce on nearby structures & steps
+        // 4b. Denryoku-kan (Egg of Possibilities): shimmering emerald-cyan-gold LED facade wash
+        bool inDenryoku=p.x>348.&&p.x<389.&&p.z>-48.&&p.z<-8.&&p.y>0.3&&!isFlatGround;
+        if(inDenryoku&&kind!=1&&kind!=15&&kind!=8){
+          float shimmer=0.5+0.5*sin(p.x*0.22+p.y*0.35-uTime*0.85);
+          float shimmer2=0.5+0.5*cos(p.z*0.24-p.y*0.28+uTime*0.65);
+          vec3 eggCol=mix(vec3(0.18,0.84,0.78),vec3(0.36,0.52,1.18),shimmer);
+          eggCol=mix(eggCol,vec3(1.08,0.78,0.32),shimmer2*0.32);
+          glow+=mix(base,vec3(0.55),0.22)*eggCol*(0.42+0.30*smoothstep(1.0,15.,p.y));
+        }
+
+        // 4c. USA Pavilion: iconic twin curved LED media screens + uplit floating cube
+        bool inUSA=p.x>154.&&p.x<206.&&p.z>-56.&&p.z<-6.&&p.y>0.4&&!isFlatGround;
+        if(inUSA&&kind==0){
+          float isDarkWall=(1.-smoothstep(0.06,0.22,lum))*verticalSide*smoothstep(1.2,3.2,p.y)*step(p.y,17.5);
+          if(isDarkWall>0.1){
+            float w1=0.5+0.5*sin(p.x*0.16+p.z*0.18+uTime*0.45);
+            float w2=0.5+0.5*cos(p.y*0.26-p.x*0.12-uTime*0.32);
+            float spark=pow(0.5+0.5*sin(p.x*1.4+p.y*1.7+uTime*0.9)*cos(p.z*1.3-p.y*1.5),6.0);
+            vec3 screenCol=mix(vec3(0.10,0.36,1.08),vec3(0.88,0.38,0.22),w1*w2*0.62);
+            screenCol+=vec3(0.58,0.88,1.28)*spark*0.68;
+            glow+=screenCol*isDarkWall*0.84;
+          }else{
+            // Floating white center cube illuminated cleanly without white clipping
+            glow+=base*vec3(1.02,0.96,0.90)*(0.32+0.24*exp(-abs(p.y-9.0)*0.12));
+          }
+        }
+
+        // 4d. France Pavilion: refined champagne curtain veil & glowing copper spiral (zero white pillar blowout!)
+        bool inFrance=p.x>196.&&p.x<238.&&p.z>-36.&&p.z<14.&&p.y>0.3&&!isFlatGround;
+        if(inFrance&&(kind==0||kind==2||kind==5||kind==9)){
+          float curtainWave=0.72+0.28*sin(p.y*0.42+p.z*0.35);
+          float brightCap=mix(0.46,0.24,smoothstep(0.35,0.75,lum));
+          glow+=mix(base,vec3(0.85,0.70,0.48),0.20)*vec3(1.32,0.96,0.54)*curtainWave*brightCap;
+        }
+
+        // 4e. East Gate Canopy, Info Center, NTT, Osaka Healthcare, Japan Pavilion & West Gate
+        bool inGates=((p.x>482.&&p.x<595.&&p.z>-195.&&p.z<-68.)||(p.x>-615.&&p.x<-520.&&p.z>-295.&&p.z<-180.))&&!isFlatGround;
+        if(inGates&&p.y>0.3&&kind!=1&&kind!=15&&kind!=8){
+          glow+=base*vec3(1.24,0.98,0.66)*(0.44+0.32*smoothstep(2.0,9.5,p.y));
+        }
+        bool inJapan=p.x>356.&&p.x<432.&&p.z>46.&&p.z<124.&&p.y>0.3&&!isFlatGround;
+        if(inJapan&&(kind==0||kind==2||kind==12)){
+          glow+=base*vec3(1.36,0.86,0.38)*(0.44+0.30*exp(-p.y*0.09));
+        }
+        bool inNttHealth=p.x>312.&&p.x<435.&&p.z>-228.&&p.z<-140.&&p.y>0.3&&!isFlatGround;
+        if(inNttHealth&&(kind==0||kind==5||kind==2)){
+          vec3 techCol=p.x>378.?vec3(0.54,0.96,1.32):vec3(1.14,0.98,0.74);
+          glow+=base*techCol*0.42;
+        }
+
+        // 5. Seam-free whole-venue architectural uplighting + glowing white pavilion signage!
+        if(((kind==1||kind==15||kind==8)&&p.y<2.6)||isFlatGround){
+          // Moody night stone plazas with cozy warm golden streetlamp light pools (including Sumitomo forecourt!)
+          vec2 lampCell=fract(p.xz*0.044)-0.5;
+          float pool=exp(-dot(lampCell,lampCell)*14.);
+          vec2 lampCell2=fract((p.xz+vec2(11.4,9.2))*0.044)-0.5;
+          float pool2=exp(-dot(lampCell2,lampCell2)*16.);
+          float spill=0.028+0.145*max(pool,pool2*0.8);
+          // Warm welcoming plaza spill in front of Sumitomo, East Gate & France/USA promenade
+          float heroPlaza=exp(-dot(p.xz-vec2(420.,-58.),p.xz-vec2(420.,-58.))/1800.)
+                         +exp(-dot(p.xz-vec2(495.,-92.),p.xz-vec2(495.,-92.))/2400.)
+                         +exp(-dot(p.xz-vec2(205.,-24.),p.xz-vec2(205.,-24.))/2200.);
+          // Lift dark blue-gray forecourt slabs uniformly into the warm plaza tone
+          vec3 plazaBase=max(base,vec3(0.14,0.12,0.10));
+          glow+=plazaBase*vec3(1.04,0.68,0.32)*(spill+0.16*min(1.2,heroPlaza));
+        } else if((kind==0||kind==6||kind==7||kind==2||kind==12)&&p.y>0.2&&p.y<32.&&ringBand<0.5){
+          // Smooth continuous color field (zero hard grid seams across pavilion roofs!)
+          float wA=0.5+0.5*sin(p.x*0.015+p.z*0.013);
+          float wB=0.5+0.5*cos(p.x*0.011-p.z*0.016);
+          vec3 warmGold=vec3(1.12,0.70,0.32);
+          vec3 champWhite=vec3(0.98,0.88,0.72);
+          vec3 expoAqua=vec3(0.42,0.78,1.18);
+          vec3 washCol=mix(mix(warmGold,champWhite,wA*0.58),expoAqua,smoothstep(0.62,0.96,wB)*0.58);
+          float upWash=exp(-p.y*0.082)*0.66+0.18*smoothstep(3.0,16.0,p.y);
+          float roofTrim=smoothstep(6.0,16.0,p.y)*verticalSide*0.20;
+          // Crisp luminous boost for white signage letters / bright light strips on vertical walls
+          float brightSign=smoothstep(0.50,0.80,lum)*verticalSide*smoothstep(1.2,3.5,p.y)*(1.-surface.z*0.8);
+          float nonHero=inSumitomo||inDenryoku||inUSA||inFrance?0.22:1.0;
+          glow+=base*washCol*(upWash+roofTrim)*0.50*(1.-surface.z*0.82)*nonHero;
+          glow+=vec3(1.32,1.22,1.02)*brightSign*0.44;
+        }
+
+        // 6. Water Plaza fountain LED bounce on nearby structures & steps
         if(uFountainPower>0.01&&kind!=16){
           float dF=length(p.xz-vec2(-84.0,250.0));
           float att=exp(-dF*0.0085)*uFountainPower;
-          glow+=base*uFountainColor*att*0.48;
+          glow+=base*uFountainColor*att*0.56;
         }
 
-        return glow*uNightMix;
+        return glow*lampStrength;
       }
 
       // Dynamic firework flash illumination across buildings, Grand Ring & terrain

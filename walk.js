@@ -3,17 +3,18 @@ import {realisticSky} from './sky-real.js?v=night-show';
 import {bakeVenueLighting,sunDirection} from './sunlight.js?v=night-show-8';
 import {addInfoDetail} from './info-detail.js';
 import {landmarks} from './landmarks.js';
-import {createAtmosphere} from './atmosphere.js?v=night-show';
+import {createAtmosphere} from './atmosphere.js?v=night-show-14';
 import {createWaterReflection} from './water-reflection.js?v=night-show-8';
 import {createEnvMap} from './env-map.js?v=night-show-8';
 import {createPostBloom} from './post-bloom.js?v=night-show-8';
 import {createFireworks} from './fireworks.js?v=night-show';
 import {createFountainShow} from './fountain-show.js?v=night-show-10';
 import {createSoundscape} from './soundscape.js?v=night-show-11';
+import {createNightLights} from './night-lights.js?v=night-show-14';
 const WALK=4.8, DASH=10.8, SPRINT=21.6;
 const STAIR_WALK=2.35, STAIR_DASH=3.75, STAIR_SPRINT=7.5;
 import * as T from './three.module.min.js';
-import {venueShader,createOceanMaterial,decompress,terrain,terrainFill} from './venue.js?v=night-show-8';
+import {venueShader,createOceanMaterial,decompress,terrain,terrainFill} from './venue.js?v=night-show-14';
 import {createVisitor} from './visitor-actor.js';
 import {drawMap,makeWalkabilityLayer} from './expo-map.js?v=whole-venue';
 import {drawVenueMap} from './venue-map.js?v=night-show-13';
@@ -179,15 +180,22 @@ async function boot(){
   const postBloom=createPostBloom(renderer,touch);
   const fireworks=createFireworks(scene,touch);
   const fountain=createFountainShow(scene,touch);
+  const nightLights=createNightLights(scene,touch);
   const soundscape=createSoundscape();
   fireworks.setAudioCallbacks(
     pos=>soundscape.playLaunch(pos),
     (pos,power,style)=>soundscape.playBurst(pos,power,style)
   );
   const auxColor=new T.Color();
+  const auxSignColor=new T.Color();
   const auxMaterials=[];
-  infoDetail.traverse(o=>{if(o.isMesh&&o.material?.color)auxMaterials.push(o.material)});
-  for(const n of usaNodes)if(n.material?.color)auxMaterials.push(n.material);
+  const auxSignMaterials=[];
+  infoDetail.traverse(o=>{if(o.isMesh&&o.material?.color)auxSignMaterials.push(o.material)});
+  for(const n of usaNodes){
+    if(!n.material?.color)continue;
+    if(n.name.includes('flag'))auxMaterials.push(n.material);
+    else auxSignMaterials.push(n.material);
+  }
 
   for(const id of levels){
     const floor=floors[id];
@@ -930,15 +938,23 @@ async function boot(){
     renderer.toneMappingExposure=atm.exposure;
     if(ground.userData.island)ground.userData.island.material.color.copy(atm.islandTint);
 
-    // Keep unlit signage / trim naturally toned down at dusk & night (warm lantern feel)
+    // Flags & unlit trim softly tinted at dusk/night, while backlit signs & Info Center glow warmly!
     auxColor.setRGB(
-      1.0 - 0.14*atm.sunsetMix - 0.56*atm.nightMix,
-      1.0 - 0.36*atm.sunsetMix - 0.64*atm.nightMix,
-      1.0 - 0.48*atm.sunsetMix - 0.70*atm.nightMix
+      1.0 - 0.12*atm.sunsetMix - 0.34*atm.nightMix,
+      1.0 - 0.28*atm.sunsetMix - 0.42*atm.nightMix,
+      1.0 - 0.38*atm.sunsetMix - 0.48*atm.nightMix
     );
     for(const m of auxMaterials)m.color.copy(auxColor);
+    const signGlow=1.0+0.24*atm.nightMix+0.08*atm.twilightMix;
+    auxSignColor.setRGB(
+      signGlow*(1.0+0.04*atm.sunsetMix),
+      signGlow*(1.0-0.06*atm.sunsetMix-0.02*atm.nightMix),
+      signGlow*(1.0-0.12*atm.sunsetMix-0.08*atm.nightMix)
+    );
+    for(const m of auxSignMaterials)m.color.copy(auxSignColor);
 
     const useLinear=postBloom.enabled;
+    nightLights.update(simTime,atm,renderer,useLinear);
     skybox.applyAtmosphere(atm,simTime,fireworks.flashes,useLinear);
     mat.applyAtmosphere(atm,simTime,fireworks.flashes,fountain.state,useLinear);
     oceanMat.applyAtmosphere(atm,simTime,fireworks.flashes,useLinear);
