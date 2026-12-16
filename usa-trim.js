@@ -8,7 +8,8 @@ function u16(encoded) {
 }
 export function addUsaTrim(T,scene) {
   const nodes=[];
-  for(const flag of [false,true]){
+  // Public-safe mode: render only the national plaza flag (omit 3D signage lettering).
+  for(const flag of [true]){
     const xyz=[],tint=[],index=[];
     for(const [id,color,lo,step,points,faces] of parts){
       if((id<1207)!==flag)continue;
